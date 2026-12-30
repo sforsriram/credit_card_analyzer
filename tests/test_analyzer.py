@@ -45,10 +45,8 @@ def test_load_all_sorted():
     assert {t.card for t in txns} == {"card1", "card2"}
 
 
-def test_categorize_glow_and_interest():
+def test_categorize_interest():
     items = categorize_all(load_citi_csv(SAMPLE1, card="card1"))
-    glow = [i for i in items if i.glow]
-    assert glow and glow[0].category == "Glow Spa"
     interest = [i for i in items if i.category == "Interest"]
     assert len(interest) == 2
 
@@ -162,9 +160,7 @@ def test_proper_categories():
         "Travelers Per Ins": "Insurance",
         "At&T Mobility Epay": "Phone/Internet",
         "T-Mobile Store": "Phone/Internet",
-        "Casella Waste Systems": "Utilities",
         "Acme 0721": "Groceries",
-        "Apna Bazar Exton": "Groceries",
         "Aldi 60198": "Groceries",
         "Dunkin #352279": "Dining",
         "Taco Bell 032979": "Dining",
@@ -173,16 +169,8 @@ def test_proper_categories():
         "Nj Ezpass Newark": "Transport/Tolls",
         "Ptc Ez Pass": "Transport/Tolls",
         "Orthodontic Associates": "Health",
-        "Village Optical": "Health",
-        "Hims And Hers": "Health",
         "Mavis00515": "Vehicle",
-        "Schlpay A": "Kids/School",
         "Lowes #01047": "Home",
-        "Kimberton Nails": "Personal Care",
-        "Amazing Lash Studio": "Personal Care",
-        "Borough Of Phoenixvill": "Taxes/Fees",
-        "Scaled Agile": "Work/Training",
-        "Wine And Spirits": "Alcohol",
         "Dicks Sporting Goods": "Shopping",
     }
     for merchant, expected in cases.items():
@@ -196,62 +184,43 @@ def test_rule_ordering_specific_before_generic():
     # Uber Eats is dining, plain Uber is transport
     assert _cat("Uber Eats").category == "Dining"
     assert _cat("Uber Trip").category == "Transport/Tolls"
-    # Salon wholesaler is Glow business; personal nails are not
-    wholesaler = _cat("Sp Salon Wholesaler")
-    assert wholesaler.category == "Glow Spa" and wholesaler.glow
-    nails = _cat("Kimberton Nails")
-    assert nails.category == "Personal Care" and not nails.glow
+    # Personal-care keywords are not business charges
+    nails = _cat("Example Nails")
+    assert nails.category == "Personal Care" and not nails.business
 
 
-def test_confirmed_glow_merchants():
-    for merchant in (
-        "Gotyourback U Conshohocken",
-        "Hydraderm Healthcare O",
-        "Dlx For Smallbusiness",
-        "Pdo Max -",
-    ):
-        item = _cat(merchant)
-        assert item.category == "Glow Spa", merchant
-        assert item.glow, merchant
-    pivyt = _cat("Pivyt")  # Glow website redesign services
-    assert pivyt.category == "Glow Spa" and pivyt.glow
+def test_private_rules_load_and_win(tmp_path=None):
+    import tempfile
+    from pathlib import Path as _P
 
+    from src.categorize import categorize, load_private_rules
+    from datetime import date
+    from src.parser import Transaction
 
-def test_review_queue_leftovers_confirmed():
-    health = _cat("Valleyforgewmc.Com Norristown")
-    assert health.category == "Health" and not health.glow
-    for merchant in (
-        "Raz Amethyst Store",
-        "Sq Llc King",
-        "Sq Avenue Pa",
-        "Garage King Of",
-        "Sp Ks Outlet",
-        "Fh* Capitol River",
-        "Sq Hut Exton",
-        "Sp Hollandridgefarms Monroe",
-        "Sulekha Us Llc",
-        "Sq Garden Ruckersville",
-        "Jersey Reserve Newark",
-        "Hwh Dx08 Treehouse",
-        "Hamilton Stn Pr",
-        "Qlt For Humani",
-        "Nyx Cart/S Hunt",
-    ):
-        item = _cat(merchant)
-        assert item.category == "Entertainment", merchant
-        assert not item.glow, merchant
-
-
-def test_tiny_leftovers_to_home():
-    for desc in (
-        "PP*APPLE.COM/BILL",
-        "METAPAY Menlo Park",
-        "MEMBERSHIP FEE APR 26-MAR 27",
-        "MEMBERSHIP FEE MAY 26-APR 27",
-    ):
-        item = _cat(desc)
-        assert item.category == "Home", desc
-        assert not item.glow, desc
+    with tempfile.TemporaryDirectory() as tmp:
+        rules_file = _P(tmp) / "rules.py"
+        rules_file.write_text(
+            "PRIVATE_RULES = ["
+            "('EXAMPLE WHOLESALER', 'Business', 'shared', True)]\n"
+        )
+        private = load_private_rules(rules_file)
+    assert private == [
+        ("EXAMPLE WHOLESALER", "Business", "shared", True)
+    ]
+    item = categorize(
+        Transaction(
+            date=date(2026, 1, 10),
+            description="EXAMPLE WHOLESALER",
+            merchant="Example Wholesaler",
+            amount=10.0,
+            card="card1",
+            kind="purchase",
+        ),
+        rules=private,
+    )
+    assert item.category == "Business" and item.business
+    # Missing private file -> no private rules, defaults only
+    assert load_private_rules(_P("/nonexistent/rules.py")) == []
 
 
 def test_filter_search_partial_and_category():
