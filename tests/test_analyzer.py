@@ -48,7 +48,7 @@ def test_load_all_sorted():
 def test_categorize_glow_and_interest():
     items = categorize_all(load_citi_csv(SAMPLE1, card="card1"))
     glow = [i for i in items if i.glow]
-    assert glow and glow[0].category == "Glow Supplies"
+    assert glow and glow[0].category == "Glow Spa"
     interest = [i for i in items if i.category == "Interest"]
     assert len(interest) == 2
 
@@ -198,7 +198,7 @@ def test_rule_ordering_specific_before_generic():
     assert _cat("Uber Trip").category == "Transport/Tolls"
     # Salon wholesaler is Glow business; personal nails are not
     wholesaler = _cat("Sp Salon Wholesaler")
-    assert wholesaler.category == "Glow Supplies" and wholesaler.glow
+    assert wholesaler.category == "Glow Spa" and wholesaler.glow
     nails = _cat("Kimberton Nails")
     assert nails.category == "Personal Care" and not nails.glow
 
@@ -211,10 +211,10 @@ def test_confirmed_glow_merchants():
         "Pdo Max -",
     ):
         item = _cat(merchant)
-        assert item.category == "Glow Supplies", merchant
+        assert item.category == "Glow Spa", merchant
         assert item.glow, merchant
     pivyt = _cat("Pivyt")  # Glow website redesign services
-    assert pivyt.category == "Glow Services" and pivyt.glow
+    assert pivyt.category == "Glow Spa" and pivyt.glow
 
 
 def test_review_queue_leftovers_confirmed():

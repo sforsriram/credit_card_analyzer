@@ -21,18 +21,18 @@ from src.parser import Transaction
 DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     # Glow business suppliers/services (clearly business only;
     # personal nails/lashes below are NOT Glow)
-    ("IS CLINICAL", "Glow Supplies", "shared", True),
-    ("SP SALON WHOLESALER", "Glow Supplies", "shared", True),
-    ("SALON WHOLESALER", "Glow Supplies", "shared", True),
-    ("GLOWNAR", "Glow Supplies", "shared", True),
-    ("BOOKER", "Glow Software", "shared", True),
-    ("MINDBODY", "Glow Software", "shared", True),
+    ("IS CLINICAL", "Glow Spa", "shared", True),
+    ("SP SALON WHOLESALER", "Glow Spa", "shared", True),
+    ("SALON WHOLESALER", "Glow Spa", "shared", True),
+    ("GLOWNAR", "Glow Spa", "shared", True),
+    ("BOOKER", "Glow Spa", "shared", True),
+    ("MINDBODY", "Glow Spa", "shared", True),
     # Confirmed Glow merchants from review queue (Dec 30, 2026)
-    ("GOTYOURBACK", "Glow Supplies", "shared", True),
-    ("HYDRADERM", "Glow Supplies", "shared", True),
-    ("DLX FOR SMALLBUSINESS", "Glow Supplies", "shared", True),
-    ("PDO MAX", "Glow Supplies", "shared", True),
-    ("PIVYT", "Glow Services", "shared", True),  # website redesign
+    ("GOTYOURBACK", "Glow Spa", "shared", True),
+    ("HYDRADERM", "Glow Spa", "shared", True),
+    ("DLX FOR SMALLBUSINESS", "Glow Spa", "shared", True),
+    ("PDO MAX", "Glow Spa", "shared", True),
+    ("PIVYT", "Glow Spa", "shared", True),  # website redesign
     # Insurance
     ("TRAVELERS", "Insurance", "shared", False),
     ("GEICO", "Insurance", "shared", False),
