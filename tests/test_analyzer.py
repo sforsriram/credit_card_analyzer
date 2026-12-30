@@ -136,3 +136,67 @@ def test_payoff():
     result = payoff_projection(10000, 20.0, 500)
     assert result["months"] is not None and result["months"] < 30
     assert payoff_projection(10000, 20.0, 100)["months"] is None
+
+
+def _cat(merchant):
+    from datetime import date
+
+    from src.categorize import categorize
+    from src.parser import Transaction
+
+    return categorize(
+        Transaction(
+            date=date(2026, 1, 10),
+            description=merchant.upper(),
+            merchant=merchant,
+            amount=10.0,
+            card="card1",
+            kind="purchase",
+        )
+    )
+
+
+def test_proper_categories():
+    cases = {
+        "Travelers Per Ins": "Insurance",
+        "At&T Mobility Epay": "Phone/Internet",
+        "T-Mobile Store": "Phone/Internet",
+        "Casella Waste Systems": "Utilities",
+        "Acme 0721": "Groceries",
+        "Apna Bazar Exton": "Groceries",
+        "Aldi 60198": "Groceries",
+        "Dunkin #352279": "Dining",
+        "Taco Bell 032979": "Dining",
+        "Expedia Seattle": "Travel",
+        "Emirates New York": "Travel",
+        "Nj Ezpass Newark": "Transport/Tolls",
+        "Ptc Ez Pass": "Transport/Tolls",
+        "Orthodontic Associates": "Health",
+        "Village Optical": "Health",
+        "Hims And Hers": "Health",
+        "Mavis00515": "Vehicle",
+        "Schlpay A": "Kids/School",
+        "Lowes #01047": "Home",
+        "Kimberton Nails": "Personal Care",
+        "Amazing Lash Studio": "Personal Care",
+        "Borough Of Phoenixvill": "Taxes/Fees",
+        "Scaled Agile": "Work/Training",
+        "Wine And Spirits": "Alcohol",
+        "Dicks Sporting Goods": "Shopping",
+    }
+    for merchant, expected in cases.items():
+        assert _cat(merchant).category == expected, merchant
+
+
+def test_rule_ordering_specific_before_generic():
+    # Amazon Prime is a subscription, plain Amazon is shopping
+    assert _cat("Amazon Prime").category == "Subscriptions"
+    assert _cat("Amazon Mktpl").category == "Shopping"
+    # Uber Eats is dining, plain Uber is transport
+    assert _cat("Uber Eats").category == "Dining"
+    assert _cat("Uber Trip").category == "Transport/Tolls"
+    # Salon wholesaler is Glow business; personal nails are not
+    wholesaler = _cat("Sp Salon Wholesaler")
+    assert wholesaler.category == "Glow Supplies" and wholesaler.glow
+    nails = _cat("Kimberton Nails")
+    assert nails.category == "Personal Care" and not nails.glow
