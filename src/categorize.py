@@ -174,6 +174,10 @@ DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     ("LOWES", "Home", "shared", False),
     ("HOME DEPOT", "Home", "shared", False),
     ("ACE OF", "Home", "shared", False),
+    # Tiny review-queue leftovers moved to Home per Sriram (Dec 30, 2026)
+    ("PP*APPLE.COM", "Home", "shared", False),
+    ("METAPAY", "Home", "shared", False),
+    ("MEMBERSHIP FEE", "Home", "shared", False),
     # Donations
     ("TEMPLE", "Donations", "shared", False),
     # Entertainment

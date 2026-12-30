@@ -242,6 +242,18 @@ def test_review_queue_leftovers_confirmed():
         assert not item.glow, merchant
 
 
+def test_tiny_leftovers_to_home():
+    for desc in (
+        "PP*APPLE.COM/BILL",
+        "METAPAY Menlo Park",
+        "MEMBERSHIP FEE APR 26-MAR 27",
+        "MEMBERSHIP FEE MAY 26-APR 27",
+    ):
+        item = _cat(desc)
+        assert item.category == "Home", desc
+        assert not item.glow, desc
+
+
 def test_filter_search_partial_and_category():
     items = categorize_all(
         load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
