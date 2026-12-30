@@ -1,9 +1,11 @@
 from pathlib import Path
 
 from src.analyze import (
+    filter_items,
     monthly_trend,
     payoff_projection,
     recurring_charges,
+    review_queue,
     spend_by_category,
 )
 from src.categorize import categorize_all
@@ -66,6 +68,68 @@ def test_recurring():
     items = categorize_all(load_citi_csv(SAMPLE1, card="card1"))
     recurring = recurring_charges(items)
     assert any(r["merchant"] == "Netflix.Com" for r in recurring)
+
+
+def test_review_queue_groups_uncategorized():
+    items = categorize_all(
+        load_all({"card1": SAMPLE1, "card2": SAMPLE2})
+    )
+    queue = review_queue(items)
+    # Sample data: every merchant matches a default rule
+    # except none should be uncategorized... verify shape
+    # either way, and sorted biggest-first.
+    amounts = [r["amount"] for r in queue]
+    assert amounts == sorted(amounts, reverse=True)
+    for row in queue:
+        assert row["transactions"] >= 1
+        assert row["last_date"]
+
+
+def test_review_queue_finds_unknown_merchant():
+    from datetime import date
+
+    from src.categorize import categorize
+    from src.parser import Transaction
+
+    unknown = categorize(
+        Transaction(
+            date=date(2026, 1, 10),
+            description="MYSTERY SHOP 123",
+            merchant="Mystery Shop",
+            amount=50.0,
+            card="card1",
+            kind="purchase",
+        )
+    )
+    queue = review_queue([unknown, unknown])
+    assert queue == [
+        {
+            "merchant": "Mystery Shop",
+            "amount": 100.0,
+            "transactions": 2,
+            "last_date": "2026-01-10",
+        }
+    ]
+
+
+def test_filter_items_by_category_merchant_month():
+    items = categorize_all(
+        load_all({"card1": SAMPLE1, "card2": SAMPLE2})
+    )
+    groceries = filter_items(items, category="Groceries")
+    assert groceries
+    assert all(i.category == "Groceries" for i in groceries)
+    # newest first
+    dates = [i.txn.date for i in groceries]
+    assert dates == sorted(dates, reverse=True)
+
+    netflix = filter_items(items, merchant="Netflix.Com")
+    assert len(netflix) == 3
+
+    january = filter_items(items, month="2026-01")
+    assert january
+    assert all(i.txn.month == "2026-01" for i in january)
+    assert all(i.txn.kind == "purchase" for i in january)
 
 
 def test_payoff():
