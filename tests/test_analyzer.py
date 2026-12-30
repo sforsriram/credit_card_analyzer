@@ -217,6 +217,31 @@ def test_confirmed_glow_merchants():
     assert pivyt.category == "Glow Services" and pivyt.glow
 
 
+def test_review_queue_leftovers_confirmed():
+    health = _cat("Valleyforgewmc.Com Norristown")
+    assert health.category == "Health" and not health.glow
+    for merchant in (
+        "Raz Amethyst Store",
+        "Sq Llc King",
+        "Sq Avenue Pa",
+        "Garage King Of",
+        "Sp Ks Outlet",
+        "Fh* Capitol River",
+        "Sq Hut Exton",
+        "Sp Hollandridgefarms Monroe",
+        "Sulekha Us Llc",
+        "Sq Garden Ruckersville",
+        "Jersey Reserve Newark",
+        "Hwh Dx08 Treehouse",
+        "Hamilton Stn Pr",
+        "Qlt For Humani",
+        "Nyx Cart/S Hunt",
+    ):
+        item = _cat(merchant)
+        assert item.category == "Entertainment", merchant
+        assert not item.glow, merchant
+
+
 def test_filter_search_partial_and_category():
     items = categorize_all(
         load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
