@@ -200,3 +200,43 @@ def test_rule_ordering_specific_before_generic():
     assert wholesaler.category == "Glow Supplies" and wholesaler.glow
     nails = _cat("Kimberton Nails")
     assert nails.category == "Personal Care" and not nails.glow
+
+
+def test_filter_search_partial_and_category():
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    # Partial, case-insensitive merchant match
+    hits = filter_items(items, search="netfl")
+    assert hits and all(
+        "netflix" in i.txn.merchant.lower() for i in hits
+    )
+    # Search also matches category names
+    hits = filter_items(items, search="GROCER")
+    assert hits and all(i.category == "Groceries" for i in hits)
+    # No match -> empty, not an error
+    assert filter_items(items, search="zzzznope") == []
+
+
+def test_filter_combines_and_card():
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    all_purchases = filter_items(items)
+    card1 = filter_items(items, card="Card 1")
+    assert 0 < len(card1) < len(all_purchases)
+    assert all(i.txn.card == "Card 1" for i in card1)
+    # AND: category + card is a subset of category alone
+    groceries = filter_items(items, category="Groceries")
+    groceries_c1 = filter_items(
+        items, category="Groceries", card="Card 1"
+    )
+    assert len(groceries_c1) <= len(groceries)
+    assert all(
+        i.category == "Groceries" and i.txn.card == "Card 1"
+        for i in groceries_c1
+    )
+    # Empty-string dropdown values mean "All" (no filtering)
+    assert len(
+        filter_items(items, category="", month="", card="")
+    ) == len(all_purchases)

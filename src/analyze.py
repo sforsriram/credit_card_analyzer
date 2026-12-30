@@ -129,15 +129,31 @@ def filter_items(
     category: str | None = None,
     merchant: str | None = None,
     month: str | None = None,
+    card: str | None = None,
+    search: str | None = None,
 ) -> list[Categorized]:
-    """Purchases matching every given filter, newest first."""
+    """Purchases matching every given filter (AND), newest first.
+
+    Empty strings mean "no filter" (dropdown "All ..." values).
+    ``search`` is a partial, case-insensitive match against the
+    merchant, category, and raw description, so typing "dunk"
+    finds Dunkin and typing "grocer" finds Groceries.
+    """
+    needle = (search or "").strip().lower()
     result = [
         item
         for item in items
         if item.txn.kind == "purchase"
-        and (category is None or item.category == category)
-        and (merchant is None or item.txn.merchant == merchant)
-        and (month is None or item.txn.month == month)
+        and (not category or item.category == category)
+        and (not merchant or item.txn.merchant == merchant)
+        and (not month or item.txn.month == month)
+        and (not card or item.txn.card == card)
+        and (
+            not needle
+            or needle in item.txn.merchant.lower()
+            or needle in item.category.lower()
+            or needle in item.txn.description.lower()
+        )
     ]
     return sorted(
         result, key=lambda i: i.txn.date, reverse=True

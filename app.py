@@ -14,7 +14,16 @@ from pathlib import Path
 
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import Dash, Input, Output, ctx, dcc, html
+from dash import (
+    Dash,
+    Input,
+    Output,
+    State,
+    ctx,
+    dcc,
+    html,
+    no_update,
+)
 
 from src.analyze import (
     filter_items,
@@ -71,6 +80,80 @@ def panel(title: str, child) -> html.Div:
     )
 
 
+def _options(values, all_label):
+    return [{"label": all_label, "value": ""}] + [
+        {"label": v, "value": v} for v in values
+    ]
+
+
+CATEGORY_OPTIONS = _options(
+    [c["category"] for c in spend_by_category(ITEMS)],
+    "All categories",
+)
+MONTH_OPTIONS = _options(
+    sorted({i.txn.month for i in CHARGES}, reverse=True),
+    "All months",
+)
+CARD_OPTIONS = _options(
+    sorted({i.txn.card for i in CHARGES if i.txn.card}),
+    "All cards",
+)
+
+
+def filter_bar() -> html.Div:
+    """Dropdowns + search above the transactions table.
+
+    Filters combine (AND). Chart clicks set the matching
+    filter, so the bar always shows what is filtering.
+    """
+    return html.Div(
+        [
+            dcc.Dropdown(
+                id="filter-category",
+                options=CATEGORY_OPTIONS,
+                value="",
+                clearable=False,
+                searchable=True,
+                placeholder="All categories",
+                className="filter-dropdown",
+            ),
+            dcc.Input(
+                id="filter-search",
+                type="text",
+                value="",
+                placeholder="Search merchant or category…",
+                debounce=False,
+                className="filter-search",
+            ),
+            dcc.Dropdown(
+                id="filter-month",
+                options=MONTH_OPTIONS,
+                value="",
+                clearable=False,
+                searchable=True,
+                placeholder="All months",
+                className="filter-dropdown",
+            ),
+            dcc.Dropdown(
+                id="filter-card",
+                options=CARD_OPTIONS,
+                value="",
+                clearable=False,
+                searchable=False,
+                placeholder="All cards",
+                className="filter-dropdown",
+            ),
+            html.Button(
+                "Clear filters",
+                id="filter-clear",
+                n_clicks=0,
+                className="filter-clear",
+            ),
+        ],
+        className="filter-bar",
+    )
+
+
 def style_fig(fig):
     fig.update_layout(
         paper_bgcolor=PANEL,
@@ -124,6 +207,7 @@ app.layout = html.Div(
             "Transactions (drill-down)",
             html.Div(
                 [
+                    filter_bar(),
                     html.Div(
                         id="drilldown-summary",
                         className="drilldown-summary",
@@ -153,9 +237,12 @@ app.layout = html.Div(
             ),
         ),
         html.Div(
-            "Click a donut category, a top-merchant bar, or a "
-            "monthly bar to drill into its transactions. "
-            "Clicking a category also filters top merchants.",
+            "Use the filter bar above the transactions table "
+            "(category, search, month, card — they combine), "
+            "or click a donut category, a top-merchant bar, "
+            "or a monthly bar and the matching filter is set "
+            "for you. Category filter also filters top "
+            "merchants.",
             className="hint",
         ),
     ],
@@ -211,12 +298,11 @@ def monthly_fig(_):
 
 @app.callback(
     Output("top-merchants", "figure"),
-    Input("category-donut", "clickData"),
+    Input("filter-category", "value"),
 )
-def merchants_fig(click):
+def merchants_fig(category):
     items = ITEMS
-    if click:
-        category = click["points"][0]["label"]
+    if category:
         items = [i for i in ITEMS if i.category == category]
     merchants = top_merchants(items, limit=10)
     fig = px.bar(
@@ -285,51 +371,75 @@ def _data_table(headers, rows):
 
 
 @app.callback(
-    Output("drilldown-summary", "children"),
-    Output("drilldown-table", "children"),
+    Output("filter-category", "value", allow_duplicate=True),
+    Output("filter-search", "value", allow_duplicate=True),
+    Output("filter-month", "value", allow_duplicate=True),
     Input("category-donut", "clickData"),
     Input("top-merchants", "clickData"),
     Input("monthly-trend", "clickData"),
+    prevent_initial_call=True,
 )
-def drilldown(donut_click, merchant_click, month_click):
-    """Show the purchases behind whichever chart was clicked last."""
-    try:
-        trigger = ctx.triggered_id
-    except Exception:
-        trigger = None
-    label = None
-    items = []
+def chart_click_sets_filter(donut_click, merchant_click, month_click):
+    """Chart clicks set the matching filter-bar control."""
+    trigger = ctx.triggered_id
     if trigger == "category-donut" and donut_click:
-        category = donut_click["points"][0]["label"]
-        label = f"Category: {category}"
-        items = filter_items(ITEMS, category=category)
-    elif trigger == "top-merchants" and merchant_click:
-        merchant = merchant_click["points"][0]["y"]
-        label = f"Merchant: {merchant}"
-        items = filter_items(ITEMS, merchant=merchant)
-    elif trigger == "monthly-trend" and month_click:
+        return donut_click["points"][0]["label"], no_update, no_update
+    if trigger == "top-merchants" and merchant_click:
+        return no_update, merchant_click["points"][0]["y"], no_update
+    if trigger == "monthly-trend" and month_click:
         month = str(month_click["points"][0]["x"])[:7]
-        label = f"Month: {month} (charges)"
-        items = filter_items(ITEMS, month=month)
-    if label is None:
-        # Default view: largest category, so the table is
-        # never empty on first load.
-        cats = spend_by_category(ITEMS)
-        if cats:
-            label = f"Category: {cats[0]['category']} (largest)"
-            items = filter_items(
-                ITEMS, category=cats[0]["category"]
-            )
-        else:
-            label = "All purchases"
-            items = filter_items(ITEMS)
+        return no_update, no_update, month
+    return no_update, no_update, no_update
+
+
+@app.callback(
+    Output("filter-category", "value", allow_duplicate=True),
+    Output("filter-search", "value", allow_duplicate=True),
+    Output("filter-month", "value", allow_duplicate=True),
+    Output("filter-card", "value", allow_duplicate=True),
+    Input("filter-clear", "n_clicks"),
+    prevent_initial_call=True,
+)
+def clear_filters(_clicks):
+    return "", "", "", ""
+
+
+@app.callback(
+    Output("drilldown-summary", "children"),
+    Output("drilldown-table", "children"),
+    Input("filter-category", "value"),
+    Input("filter-search", "value"),
+    Input("filter-month", "value"),
+    Input("filter-card", "value"),
+)
+def drilldown(category, search, month, card):
+    """Purchases matching every active filter (AND)."""
+    items = filter_items(
+        ITEMS,
+        category=category or None,
+        month=month or None,
+        card=card or None,
+        search=search or None,
+    )
+    active = []
+    if category:
+        active.append(f"Category: {category}")
+    if search and search.strip():
+        active.append(f'Search: "{search.strip()}"')
+    if month:
+        active.append(f"Month: {month}")
+    if card:
+        active.append(f"Card: {card}")
+    label = " + ".join(active) if active else "All purchases"
     total = sum(i.txn.amount for i in items)
     summary = (
         f"{label} — {len(items)} transactions, "
         f"${total:,.2f} total"
     )
     if not items:
-        return summary, html.Div("No matching purchases.")
+        return summary, html.Div(
+            "No matching purchases. Try clearing a filter."
+        )
     rows = [
         [
             i.txn.date.isoformat(),
