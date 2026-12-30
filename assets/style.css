@@ -87,7 +87,57 @@ h3 { color: #00e676; font-size: 1rem; margin: 0 0 8px 0; }
     white-space: nowrap;
 }
 .filter-clear:hover { background-color: #123524; }
-/* Dash dropdowns render light by default; match dark theme */
+/* Dash 4 dropdowns use .dash-dropdown-* classes and --Dash-*
+   variables (react-select .Select-* classes are Dash <=3).
+   Theme both generations dark. */
+.filter-dropdown {
+    --Dash-Text-Strong: #e6edf3;
+    --Dash-Text-Weak: #8b98a9;
+    --Dash-Text-Disabled: #5b6b7d;
+    --Dash-Fill-Inverse-Strong: #0a0e14;
+    --Dash-Fill-Interactive-Weak: #1f2a3a;
+    --Dash-Fill-Interactive-Strong: #123524;
+    --Dash-Fill-Disabled: #121822;
+    --Dash-Stroke-Strong: #1f2a3a;
+    --Dash-Shading-Strong: rgba(0, 0, 0, 0.5);
+    --Dash-Shading-Weak: rgba(0, 0, 0, 0.25);
+    background-color: #0a0e14 !important;
+    color: #e6edf3 !important;
+    border: 1px solid #1f2a3a;
+    border-radius: 6px;
+    font-family: monospace;
+}
+.filter-dropdown .dash-dropdown-trigger,
+.filter-dropdown .dash-dropdown-value,
+.filter-dropdown .dash-dropdown-placeholder,
+.filter-dropdown .dash-dropdown-search,
+.filter-dropdown input {
+    background-color: #0a0e14 !important;
+    color: #e6edf3 !important;
+    font-family: monospace;
+}
+.filter-dropdown .dash-dropdown-placeholder { color: #8b98a9 !important; }
+.filter-dropdown .dash-dropdown-content,
+.filter-dropdown .dash-dropdown-options,
+.filter-dropdown .dash-dropdown-search-container {
+    background-color: #121822 !important;
+    color: #e6edf3 !important;
+    border: 1px solid #1f2a3a;
+}
+.filter-dropdown .dash-dropdown-option {
+    background-color: #121822 !important;
+    color: #e6edf3 !important;
+}
+.filter-dropdown .dash-dropdown-option:hover,
+.filter-dropdown .dash-dropdown-option:focus {
+    background-color: #1f2a3a !important;
+    color: #00e676 !important;
+}
+.filter-dropdown:focus-within {
+    border-color: #00e676;
+    outline: 1px solid #00e676;
+}
+/* Legacy Dash <=3 react-select classes */
 .filter-dropdown .Select-control,
 .filter-dropdown .Select-menu-outer {
     background-color: #0a0e14 !important;
@@ -96,16 +146,27 @@ h3 { color: #00e676; font-size: 1rem; margin: 0 0 8px 0; }
 }
 .filter-dropdown .Select-value-label,
 .filter-dropdown .Select-placeholder,
-.filter-dropdown .Select-input > input {
+.filter-dropdown .Select-input > input,
+.filter-dropdown .VirtualizedSelectOption {
+    background-color: #0a0e14 !important;
     color: #e6edf3 !important;
 }
-.filter-dropdown .Select-option {
-    background-color: #0a0e14;
-    color: #e6edf3;
+.filter-dropdown .Select-option,
+.filter-dropdown .VirtualizedSelectFocusedOption {
+    background-color: #1f2a3a !important;
+    color: #e6edf3 !important;
 }
-.filter-dropdown .Select-option.is-focused {
-    background-color: #1f2a3a;
+.filter-search {
+    background-color: #0a0e14 !important;
+    color: #e6edf3 !important;
 }
+.filter-search::placeholder { color: #8b98a9; }
+.filter-clear {
+    background-color: #0a0e14 !important;
+    color: #00e676 !important;
+}
+.filtered-kpis { margin-bottom: 12px; }
+.filtered-kpis .kpi-value { font-size: 1.35rem; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
     .filter-bar { grid-template-columns: 1fr 1fr; }
 }

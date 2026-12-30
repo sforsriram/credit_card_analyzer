@@ -2,6 +2,7 @@ from pathlib import Path
 
 from src.analyze import (
     filter_items,
+    filtered_summary,
     monthly_trend,
     payoff_projection,
     recurring_charges,
@@ -240,3 +241,26 @@ def test_filter_combines_and_card():
     assert len(
         filter_items(items, category="", month="", card="")
     ) == len(all_purchases)
+
+
+def test_filtered_summary():
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    total = sum(
+        i.txn.amount for i in items if i.txn.kind == "purchase"
+    )
+    everything = filtered_summary(filter_items(items), total)
+    assert everything["pct_of_total"] == 100.0
+    assert everything["transactions"] > 0
+    assert everything["avg_transaction"] > 0
+    assert everything["top_merchant"] != "—"
+    groceries = filtered_summary(
+        filter_items(items, category="Groceries"), total
+    )
+    assert 0 < groceries["pct_of_total"] < 100.0
+    assert groceries["top_category"] == "Groceries"
+    empty = filtered_summary([], total)
+    assert empty["spend"] == 0.0
+    assert empty["transactions"] == 0
+    assert empty["top_merchant"] == "—"

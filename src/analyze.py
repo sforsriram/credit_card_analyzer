@@ -175,3 +175,36 @@ def payoff_projection(
         remaining += interest - monthly_payment
         months += 1
     return {"months": months, "total_interest": round(total_interest, 2)}
+
+
+def filtered_summary(
+    items: list[Categorized], total_spend: float
+) -> dict:
+    """KPI numbers for a filtered purchase set.
+
+    ``items`` is the already-filtered list; ``total_spend`` is
+    overall purchase spend, for the share-of-total card.
+    """
+    purchases = [i for i in items if i.txn.kind == "purchase"]
+    spend = sum(i.txn.amount for i in purchases)
+    merchants = top_merchants(purchases, limit=1)
+    categories = spend_by_category(purchases)
+    return {
+        "spend": round(spend, 2),
+        "transactions": len(purchases),
+        "avg_transaction": round(
+            spend / len(purchases), 2
+        ) if purchases else 0.0,
+        "pct_of_total": round(
+            spend / total_spend * 100, 1
+        ) if total_spend else 0.0,
+        "top_merchant": (
+            merchants[0]["merchant"] if merchants else "—"
+        ),
+        "top_merchant_amount": (
+            merchants[0]["amount"] if merchants else 0.0
+        ),
+        "top_category": (
+            categories[0]["category"] if categories else "—"
+        ),
+    }

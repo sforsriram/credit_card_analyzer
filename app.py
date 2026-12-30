@@ -27,6 +27,7 @@ from dash import (
 
 from src.analyze import (
     filter_items,
+    filtered_summary,
     monthly_trend,
     recurring_charges,
     review_queue,
@@ -172,7 +173,7 @@ app.layout = html.Div(
         html.H1("💳 Credit Card Analyzer"),
         html.Div(
             [
-                kpi("Total spend", f"${TOTAL_SPEND:,.0f}"),
+                kpi("Overall total spend", f"${TOTAL_SPEND:,.0f}"),
                 kpi("Payments", f"${PAYMENTS:,.0f}"),
                 kpi("Interest paid", f"${INTEREST:,.0f}"),
                 kpi("Glow spend", f"${GLOW_SPEND:,.0f}"),
@@ -207,6 +208,10 @@ app.layout = html.Div(
             "Transactions (drill-down)",
             html.Div(
                 [
+                    html.Div(
+                        id="filtered-kpis",
+                        className="kpi-row filtered-kpis",
+                    ),
                     filter_bar(),
                     html.Div(
                         id="drilldown-summary",
@@ -405,6 +410,7 @@ def clear_filters(_clicks):
 
 
 @app.callback(
+    Output("filtered-kpis", "children"),
     Output("drilldown-summary", "children"),
     Output("drilldown-table", "children"),
     Input("filter-category", "value"),
@@ -432,12 +438,26 @@ def drilldown(category, search, month, card):
         active.append(f"Card: {card}")
     label = " + ".join(active) if active else "All purchases"
     total = sum(i.txn.amount for i in items)
+    stats = filtered_summary(items, TOTAL_SPEND)
+    kpis = [
+        kpi("Filtered spend", f"${stats['spend']:,.0f}"),
+        kpi("Filtered txns", f"{stats['transactions']}"),
+        kpi(
+            "Avg transaction",
+            f"${stats['avg_transaction']:,.2f}",
+        ),
+        kpi("% of total spend", f"{stats['pct_of_total']:.1f}%"),
+        kpi(
+            "Top merchant (filtered)",
+            stats["top_merchant"],
+        ),
+    ]
     summary = (
         f"{label} — {len(items)} transactions, "
         f"${total:,.2f} total"
     )
     if not items:
-        return summary, html.Div(
+        return kpis, summary, html.Div(
             "No matching purchases. Try clearing a filter."
         )
     rows = [
@@ -456,7 +476,7 @@ def drilldown(category, search, month, card):
     )
     if len(items) > 100:
         summary += " (showing newest 100)"
-    return summary, table
+    return kpis, summary, table
 
 
 @app.callback(
