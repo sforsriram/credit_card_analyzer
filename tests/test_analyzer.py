@@ -203,6 +203,18 @@ def test_rule_ordering_specific_before_generic():
     assert nails.category == "Personal Care" and not nails.glow
 
 
+def test_confirmed_glow_merchants():
+    for merchant in (
+        "Gotyourback U Conshohocken",
+        "Hydraderm Healthcare O",
+        "Dlx For Smallbusiness",
+        "Pdo Max -",
+    ):
+        item = _cat(merchant)
+        assert item.category == "Glow Supplies", merchant
+        assert item.glow, merchant
+
+
 def test_filter_search_partial_and_category():
     items = categorize_all(
         load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})

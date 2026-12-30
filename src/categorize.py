@@ -27,6 +27,11 @@ DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     ("GLOWNAR", "Glow Supplies", "shared", True),
     ("BOOKER", "Glow Software", "shared", True),
     ("MINDBODY", "Glow Software", "shared", True),
+    # Confirmed Glow merchants from review queue (Dec 30, 2026)
+    ("GOTYOURBACK", "Glow Supplies", "shared", True),
+    ("HYDRADERM", "Glow Supplies", "shared", True),
+    ("DLX FOR SMALLBUSINESS", "Glow Supplies", "shared", True),
+    ("PDO MAX", "Glow Supplies", "shared", True),
     # Insurance
     ("TRAVELERS", "Insurance", "shared", False),
     ("GEICO", "Insurance", "shared", False),
