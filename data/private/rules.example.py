@@ -5,7 +5,7 @@ business merchants live there, never in the public repo.
 Each rule: (keyword, category, owner, business)
   keyword  matched case-insensitively in merchant/description
   owner    'primary', 'partner', or 'shared'
-  business True flags household-business charges
+  business True flags business charges
 Private rules are checked before the generic defaults, so
 specific keywords should come before generic ones.
 """

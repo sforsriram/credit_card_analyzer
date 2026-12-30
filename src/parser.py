@@ -1,8 +1,8 @@
-"""Parse Citi statement CSV exports into normalized transactions.
+"""Parse statement CSV exports into normalized transactions.
 
-Citi CSV format (verified against real exports, Dec 2026):
+Expected CSV format:
     Status, Date, Description, Debit, Credit
-    Cleared, 12/24/2026, PRODUCE JUNCTION PHOEN MONT CLARE PA, 22.00,
+    Cleared, 12/24/2026, EXAMPLE GROCERY ANYTOWN ST, 22.00,
     Cleared, 12/20/2026, PAYMENT THANK YOU,, -4000.00
 
 Debit = charge (positive), Credit = payment/refund (negative).
@@ -40,9 +40,9 @@ class Transaction:
 def clean_merchant(description: str) -> str:
     """Normalize an ugly statement description to a readable merchant.
 
-    'AMAZON PRIME*BF5CS67L3 8882804331 WA null XXXXXXXXXXXX7092'
+    'AMAZON PRIME*BF5CS67L3 8882804331 WA null XXXXXXXXXXXX1234'
         -> 'AMAZON PRIME'
-    'LYFT *1 RIDE 12-23 SAN FRANCISCO CA null XXXXXXXXXXXX5295'
+    'LYFT *1 RIDE 12-23 SAN FRANCISCO CA null XXXXXXXXXXXX1234'
         -> 'LYFT'
     """
     text = description.upper().strip()

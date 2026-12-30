@@ -19,10 +19,10 @@ SAMPLE2 = ROOT / "data" / "sample_card2.csv"
 
 def test_clean_merchant():
     assert clean_merchant(
-        "AMAZON PRIME*BF5CS67L3 8882804331 WA null XXXXXXXXXXXX7092"
+        "AMAZON PRIME*BF5CS67L3 8882804331 WA null XXXXXXXXXXXX1234"
     ) == "Amazon Prime"
     assert clean_merchant(
-        "LYFT *1 RIDE 12-23 SAN FRANCISCO CA null XXXXXXXXXXXX5295"
+        "LYFT *1 RIDE 12-23 SAN FRANCISCO CA null XXXXXXXXXXXX1234"
     ) == "Lyft"
 
 
@@ -157,21 +157,18 @@ def _cat(merchant):
 
 def test_proper_categories():
     cases = {
-        "Travelers Per Ins": "Insurance",
-        "At&T Mobility Epay": "Phone/Internet",
-        "T-Mobile Store": "Phone/Internet",
-        "Acme 0721": "Groceries",
-        "Aldi 60198": "Groceries",
-        "Dunkin #352279": "Dining",
-        "Taco Bell 032979": "Dining",
-        "Expedia Seattle": "Travel",
-        "Emirates New York": "Travel",
-        "Nj Ezpass Newark": "Transport/Tolls",
-        "Ptc Ez Pass": "Transport/Tolls",
+        "Geico": "Insurance",
+        
+        "Safeway": "Groceries",
+        "Aldi": "Groceries",
+        "Dunkin": "Dining",
+        "Taco Bell": "Dining",
+        "Expedia": "Travel",
+        "Lyft": "Transport/Tolls",
         "Orthodontic Associates": "Health",
-        "Mavis00515": "Vehicle",
-        "Lowes #01047": "Home",
-        "Dicks Sporting Goods": "Shopping",
+        "Shell Oil": "Vehicle",
+        "Lowes": "Home",
+        "Best Buy": "Shopping",
     }
     for merchant, expected in cases.items():
         assert _cat(merchant).category == expected, merchant
@@ -185,7 +182,7 @@ def test_rule_ordering_specific_before_generic():
     assert _cat("Uber Eats").category == "Dining"
     assert _cat("Uber Trip").category == "Transport/Tolls"
     # Personal-care keywords are not business charges
-    nails = _cat("Example Nails")
+    nails = _cat("Example Barber")
     assert nails.category == "Personal Care" and not nails.business
 
 
