@@ -213,6 +213,8 @@ def test_confirmed_glow_merchants():
         item = _cat(merchant)
         assert item.category == "Glow Supplies", merchant
         assert item.glow, merchant
+    pivyt = _cat("Pivyt")  # Glow website redesign services
+    assert pivyt.category == "Glow Services" and pivyt.glow
 
 
 def test_filter_search_partial_and_category():

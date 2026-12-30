@@ -32,6 +32,7 @@ DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     ("HYDRADERM", "Glow Supplies", "shared", True),
     ("DLX FOR SMALLBUSINESS", "Glow Supplies", "shared", True),
     ("PDO MAX", "Glow Supplies", "shared", True),
+    ("PIVYT", "Glow Services", "shared", True),  # website redesign
     # Insurance
     ("TRAVELERS", "Insurance", "shared", False),
     ("GEICO", "Insurance", "shared", False),
