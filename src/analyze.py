@@ -129,15 +129,31 @@ def filter_items(
     category: str | None = None,
     merchant: str | None = None,
     month: str | None = None,
+    card: str | None = None,
+    search: str | None = None,
 ) -> list[Categorized]:
-    """Purchases matching every given filter, newest first."""
+    """Purchases matching every given filter (AND), newest first.
+
+    Empty strings mean "no filter" (dropdown "All ..." values).
+    ``search`` is a partial, case-insensitive match against the
+    merchant, category, and raw description, so typing "dunk"
+    finds Dunkin and typing "grocer" finds Groceries.
+    """
+    needle = (search or "").strip().lower()
     result = [
         item
         for item in items
         if item.txn.kind == "purchase"
-        and (category is None or item.category == category)
-        and (merchant is None or item.txn.merchant == merchant)
-        and (month is None or item.txn.month == month)
+        and (not category or item.category == category)
+        and (not merchant or item.txn.merchant == merchant)
+        and (not month or item.txn.month == month)
+        and (not card or item.txn.card == card)
+        and (
+            not needle
+            or needle in item.txn.merchant.lower()
+            or needle in item.category.lower()
+            or needle in item.txn.description.lower()
+        )
     ]
     return sorted(
         result, key=lambda i: i.txn.date, reverse=True
@@ -159,3 +175,36 @@ def payoff_projection(
         remaining += interest - monthly_payment
         months += 1
     return {"months": months, "total_interest": round(total_interest, 2)}
+
+
+def filtered_summary(
+    items: list[Categorized], total_spend: float
+) -> dict:
+    """KPI numbers for a filtered purchase set.
+
+    ``items`` is the already-filtered list; ``total_spend`` is
+    overall purchase spend, for the share-of-total card.
+    """
+    purchases = [i for i in items if i.txn.kind == "purchase"]
+    spend = sum(i.txn.amount for i in purchases)
+    merchants = top_merchants(purchases, limit=1)
+    categories = spend_by_category(purchases)
+    return {
+        "spend": round(spend, 2),
+        "transactions": len(purchases),
+        "avg_transaction": round(
+            spend / len(purchases), 2
+        ) if purchases else 0.0,
+        "pct_of_total": round(
+            spend / total_spend * 100, 1
+        ) if total_spend else 0.0,
+        "top_merchant": (
+            merchants[0]["merchant"] if merchants else "—"
+        ),
+        "top_merchant_amount": (
+            merchants[0]["amount"] if merchants else 0.0
+        ),
+        "top_category": (
+            categories[0]["category"] if categories else "—"
+        ),
+    }

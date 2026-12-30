@@ -21,12 +21,18 @@ from src.parser import Transaction
 DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     # Glow business suppliers/services (clearly business only;
     # personal nails/lashes below are NOT Glow)
-    ("IS CLINICAL", "Glow Supplies", "shared", True),
-    ("SP SALON WHOLESALER", "Glow Supplies", "shared", True),
-    ("SALON WHOLESALER", "Glow Supplies", "shared", True),
-    ("GLOWNAR", "Glow Supplies", "shared", True),
-    ("BOOKER", "Glow Software", "shared", True),
-    ("MINDBODY", "Glow Software", "shared", True),
+    ("IS CLINICAL", "Glow Spa", "shared", True),
+    ("SP SALON WHOLESALER", "Glow Spa", "shared", True),
+    ("SALON WHOLESALER", "Glow Spa", "shared", True),
+    ("GLOWNAR", "Glow Spa", "shared", True),
+    ("BOOKER", "Glow Spa", "shared", True),
+    ("MINDBODY", "Glow Spa", "shared", True),
+    # Confirmed Glow merchants from review queue (Dec 30, 2026)
+    ("GOTYOURBACK", "Glow Spa", "shared", True),
+    ("HYDRADERM", "Glow Spa", "shared", True),
+    ("DLX FOR SMALLBUSINESS", "Glow Spa", "shared", True),
+    ("PDO MAX", "Glow Spa", "shared", True),
+    ("PIVYT", "Glow Spa", "shared", True),  # website redesign
     # Insurance
     ("TRAVELERS", "Insurance", "shared", False),
     ("GEICO", "Insurance", "shared", False),
@@ -156,6 +162,8 @@ DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     ("MED ORTHO", "Health", "shared", False),
     ("CVS", "Health", "shared", False),
     ("WALGREENS", "Health", "shared", False),
+    ("VALLEYFORGEWMC", "Health", "shared", False),
+    ("VALLEY FORGE WMC", "Health", "shared", False),
     # Personal care (personal, not Glow)
     ("AMAZING LASH", "Personal Care", "sangeetha", False),
     ("NAIL", "Personal Care", "sangeetha", False),
@@ -166,6 +174,10 @@ DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     ("LOWES", "Home", "shared", False),
     ("HOME DEPOT", "Home", "shared", False),
     ("ACE OF", "Home", "shared", False),
+    # Tiny review-queue leftovers moved to Home per Sriram (Dec 30, 2026)
+    ("PP*APPLE.COM", "Home", "shared", False),
+    ("METAPAY", "Home", "shared", False),
+    ("MEMBERSHIP FEE", "Home", "shared", False),
     # Donations
     ("TEMPLE", "Donations", "shared", False),
     # Entertainment
@@ -173,6 +185,24 @@ DEFAULT_RULES: list[tuple[str, str, str, bool]] = [
     ("REG KING", "Entertainment", "shared", False),
     ("REG DOWNINGTOWN", "Entertainment", "shared", False),
     ("REGAL", "Entertainment", "shared", False),
+    # Confirmed personal family/leisure from review queue (Dec 30, 2026)
+    ("RAZ AMETHYST", "Entertainment", "shared", False),
+    ("SQ LLC KING", "Entertainment", "shared", False),
+    ("SQ AVENUE PA", "Entertainment", "shared", False),
+    ("GARAGE KING", "Entertainment", "shared", False),
+    ("SP KS OUTLET", "Entertainment", "shared", False),
+    ("FH* CAPITOL RIVER", "Entertainment", "shared", False),
+    ("FH CAPITOL RIVER", "Entertainment", "shared", False),
+    ("SQ HUT", "Entertainment", "shared", False),
+    ("SP HOLLANDRIDGEFARMS", "Entertainment", "shared", False),
+    ("HOLLANDRIDGE FARMS", "Entertainment", "shared", False),
+    ("SULEKHA", "Entertainment", "shared", False),
+    ("SQ GARDEN", "Entertainment", "shared", False),
+    ("JERSEY RESERVE", "Entertainment", "shared", False),
+    ("TREEHOUSE", "Entertainment", "shared", False),
+    ("HAMILTON STN", "Entertainment", "shared", False),
+    ("QLT FOR HUMANI", "Entertainment", "shared", False),
+    ("NYX CART", "Entertainment", "shared", False),
     # Subscriptions (specific before generic shopping)
     ("AMAZON PRIME", "Subscriptions", "shared", False),
     ("NETFLIX", "Subscriptions", "shared", False),

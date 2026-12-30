@@ -2,6 +2,7 @@ from pathlib import Path
 
 from src.analyze import (
     filter_items,
+    filtered_summary,
     monthly_trend,
     payoff_projection,
     recurring_charges,
@@ -47,7 +48,7 @@ def test_load_all_sorted():
 def test_categorize_glow_and_interest():
     items = categorize_all(load_citi_csv(SAMPLE1, card="card1"))
     glow = [i for i in items if i.glow]
-    assert glow and glow[0].category == "Glow Supplies"
+    assert glow and glow[0].category == "Glow Spa"
     interest = [i for i in items if i.category == "Interest"]
     assert len(interest) == 2
 
@@ -197,6 +198,120 @@ def test_rule_ordering_specific_before_generic():
     assert _cat("Uber Trip").category == "Transport/Tolls"
     # Salon wholesaler is Glow business; personal nails are not
     wholesaler = _cat("Sp Salon Wholesaler")
-    assert wholesaler.category == "Glow Supplies" and wholesaler.glow
+    assert wholesaler.category == "Glow Spa" and wholesaler.glow
     nails = _cat("Kimberton Nails")
     assert nails.category == "Personal Care" and not nails.glow
+
+
+def test_confirmed_glow_merchants():
+    for merchant in (
+        "Gotyourback U Conshohocken",
+        "Hydraderm Healthcare O",
+        "Dlx For Smallbusiness",
+        "Pdo Max -",
+    ):
+        item = _cat(merchant)
+        assert item.category == "Glow Spa", merchant
+        assert item.glow, merchant
+    pivyt = _cat("Pivyt")  # Glow website redesign services
+    assert pivyt.category == "Glow Spa" and pivyt.glow
+
+
+def test_review_queue_leftovers_confirmed():
+    health = _cat("Valleyforgewmc.Com Norristown")
+    assert health.category == "Health" and not health.glow
+    for merchant in (
+        "Raz Amethyst Store",
+        "Sq Llc King",
+        "Sq Avenue Pa",
+        "Garage King Of",
+        "Sp Ks Outlet",
+        "Fh* Capitol River",
+        "Sq Hut Exton",
+        "Sp Hollandridgefarms Monroe",
+        "Sulekha Us Llc",
+        "Sq Garden Ruckersville",
+        "Jersey Reserve Newark",
+        "Hwh Dx08 Treehouse",
+        "Hamilton Stn Pr",
+        "Qlt For Humani",
+        "Nyx Cart/S Hunt",
+    ):
+        item = _cat(merchant)
+        assert item.category == "Entertainment", merchant
+        assert not item.glow, merchant
+
+
+def test_tiny_leftovers_to_home():
+    for desc in (
+        "PP*APPLE.COM/BILL",
+        "METAPAY Menlo Park",
+        "MEMBERSHIP FEE APR 26-MAR 27",
+        "MEMBERSHIP FEE MAY 26-APR 27",
+    ):
+        item = _cat(desc)
+        assert item.category == "Home", desc
+        assert not item.glow, desc
+
+
+def test_filter_search_partial_and_category():
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    # Partial, case-insensitive merchant match
+    hits = filter_items(items, search="netfl")
+    assert hits and all(
+        "netflix" in i.txn.merchant.lower() for i in hits
+    )
+    # Search also matches category names
+    hits = filter_items(items, search="GROCER")
+    assert hits and all(i.category == "Groceries" for i in hits)
+    # No match -> empty, not an error
+    assert filter_items(items, search="zzzznope") == []
+
+
+def test_filter_combines_and_card():
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    all_purchases = filter_items(items)
+    card1 = filter_items(items, card="Card 1")
+    assert 0 < len(card1) < len(all_purchases)
+    assert all(i.txn.card == "Card 1" for i in card1)
+    # AND: category + card is a subset of category alone
+    groceries = filter_items(items, category="Groceries")
+    groceries_c1 = filter_items(
+        items, category="Groceries", card="Card 1"
+    )
+    assert len(groceries_c1) <= len(groceries)
+    assert all(
+        i.category == "Groceries" and i.txn.card == "Card 1"
+        for i in groceries_c1
+    )
+    # Empty-string dropdown values mean "All" (no filtering)
+    assert len(
+        filter_items(items, category="", month="", card="")
+    ) == len(all_purchases)
+
+
+def test_filtered_summary():
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    total = sum(
+        i.txn.amount for i in items if i.txn.kind == "purchase"
+    )
+    everything = filtered_summary(filter_items(items), total)
+    assert everything["pct_of_total"] == 100.0
+    assert everything["transactions"] > 0
+    assert everything["avg_transaction"] > 0
+    assert everything["top_merchant"] != "—"
+    groceries = filtered_summary(
+        filter_items(items, category="Groceries"), total
+    )
+    assert 0 < groceries["pct_of_total"] < 100.0
+    assert groceries["top_category"] == "Groceries"
+    empty = filtered_summary([], total)
+    assert empty["spend"] == 0.0
+    assert empty["transactions"] == 0
+    assert empty["top_merchant"] == "—"
