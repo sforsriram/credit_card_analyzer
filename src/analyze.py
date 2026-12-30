@@ -90,6 +90,60 @@ def recurring_charges(items: list[Categorized]) -> list[dict]:
     return sorted(results, key=lambda r: -r["total"])
 
 
+def review_queue(
+    items: list[Categorized], limit: int = 25
+) -> list[dict]:
+    """Uncategorized purchases grouped by merchant, biggest first.
+
+    This is the to-do list for writing new categorize rules:
+    fix the top merchant, re-run, repeat.
+    """
+    totals: dict[str, float] = defaultdict(float)
+    counts: dict[str, int] = defaultdict(int)
+    last_seen: dict[str, str] = {}
+    for item in items:
+        if item.txn.kind == "purchase" and (
+            item.category == "Uncategorized"
+        ):
+            merchant = item.txn.merchant
+            totals[merchant] += item.txn.amount
+            counts[merchant] += 1
+            day = item.txn.date.isoformat()
+            if day > last_seen.get(merchant, ""):
+                last_seen[merchant] = day
+    return [
+        {
+            "merchant": merchant,
+            "amount": round(amount, 2),
+            "transactions": counts[merchant],
+            "last_date": last_seen[merchant],
+        }
+        for merchant, amount in sorted(
+            totals.items(), key=lambda kv: -kv[1]
+        )[:limit]
+    ]
+
+
+def filter_items(
+    items: list[Categorized],
+    category: str | None = None,
+    merchant: str | None = None,
+    month: str | None = None,
+) -> list[Categorized]:
+    """Purchases matching every given filter, newest first."""
+    result = [
+        item
+        for item in items
+        if item.txn.kind == "purchase"
+        and (category is None or item.category == category)
+        and (merchant is None or item.txn.merchant == merchant)
+        and (month is None or item.txn.month == month)
+    ]
+    return sorted(
+        result, key=lambda i: i.txn.date, reverse=True
+    )
+
+
 def payoff_projection(
     balance: float, apr_pct: float, monthly_payment: float
 ) -> dict:

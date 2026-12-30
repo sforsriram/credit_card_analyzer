@@ -14,11 +14,13 @@ from pathlib import Path
 
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import Dash, Input, Output, dcc, html
+from dash import Dash, Input, Output, ctx, dcc, html
 
 from src.analyze import (
+    filter_items,
     monthly_trend,
     recurring_charges,
+    review_queue,
     spend_by_category,
     top_merchants,
 )
@@ -118,8 +120,42 @@ app.layout = html.Div(
             ],
             className="grid-2",
         ),
+        panel(
+            "Transactions (drill-down)",
+            html.Div(
+                [
+                    html.Div(
+                        id="drilldown-summary",
+                        className="drilldown-summary",
+                    ),
+                    html.Div(
+                        id="drilldown-table",
+                        className="table-scroll",
+                    ),
+                ]
+            ),
+        ),
+        panel(
+            "Review queue — uncategorized merchants",
+            html.Div(
+                [
+                    html.Div(
+                        "Biggest first. Add a rule for the top "
+                        "merchant in src/categorize.py, re-run, "
+                        "repeat until this list is small.",
+                        className="hint",
+                    ),
+                    html.Div(
+                        id="review-queue-table",
+                        className="table-scroll",
+                    ),
+                ]
+            ),
+        ),
         html.Div(
-            "Click a category in the donut to filter top merchants.",
+            "Click a donut category, a top-merchant bar, or a "
+            "monthly bar to drill into its transactions. "
+            "Clicking a category also filters top merchants.",
             className="hint",
         ),
     ],
@@ -228,6 +264,122 @@ def recurring_table(_):
             ),
         ],
         className="data-table",
+    )
+
+
+def _data_table(headers, rows):
+    return html.Table(
+        [
+            html.Thead(
+                html.Tr([html.Th(h) for h in headers])
+            ),
+            html.Tbody(
+                [
+                    html.Tr([html.Td(cell) for cell in row])
+                    for row in rows
+                ]
+            ),
+        ],
+        className="data-table",
+    )
+
+
+@app.callback(
+    Output("drilldown-summary", "children"),
+    Output("drilldown-table", "children"),
+    Input("category-donut", "clickData"),
+    Input("top-merchants", "clickData"),
+    Input("monthly-trend", "clickData"),
+)
+def drilldown(donut_click, merchant_click, month_click):
+    """Show the purchases behind whichever chart was clicked last."""
+    try:
+        trigger = ctx.triggered_id
+    except Exception:
+        trigger = None
+    label = None
+    items = []
+    if trigger == "category-donut" and donut_click:
+        category = donut_click["points"][0]["label"]
+        label = f"Category: {category}"
+        items = filter_items(ITEMS, category=category)
+    elif trigger == "top-merchants" and merchant_click:
+        merchant = merchant_click["points"][0]["y"]
+        label = f"Merchant: {merchant}"
+        items = filter_items(ITEMS, merchant=merchant)
+    elif trigger == "monthly-trend" and month_click:
+        month = str(month_click["points"][0]["x"])[:7]
+        label = f"Month: {month} (charges)"
+        items = filter_items(ITEMS, month=month)
+    if label is None:
+        # Default view: largest category, so the table is
+        # never empty on first load.
+        cats = spend_by_category(ITEMS)
+        if cats:
+            label = f"Category: {cats[0]['category']} (largest)"
+            items = filter_items(
+                ITEMS, category=cats[0]["category"]
+            )
+        else:
+            label = "All purchases"
+            items = filter_items(ITEMS)
+    total = sum(i.txn.amount for i in items)
+    summary = (
+        f"{label} — {len(items)} transactions, "
+        f"${total:,.2f} total"
+    )
+    if not items:
+        return summary, html.Div("No matching purchases.")
+    rows = [
+        [
+            i.txn.date.isoformat(),
+            i.txn.merchant,
+            i.category,
+            i.txn.card,
+            f"${i.txn.amount:,.2f}",
+        ]
+        for i in items[:100]
+    ]
+    table = _data_table(
+        ["Date", "Merchant", "Category", "Card", "Amount"],
+        rows,
+    )
+    if len(items) > 100:
+        summary += " (showing newest 100)"
+    return summary, table
+
+
+@app.callback(
+    Output("review-queue-table", "children"),
+    Input("review-queue-table", "id"),
+)
+def review_queue_table(_):
+    rows = review_queue(ITEMS)
+    if not rows:
+        return html.Div(
+            "Nothing uncategorized. Every purchase has a rule."
+        )
+    total = sum(r["amount"] for r in rows)
+    return html.Div(
+        [
+            html.Div(
+                f"{len(rows)} merchants, ${total:,.2f} "
+                "uncategorized spend shown.",
+                className="drilldown-summary",
+            ),
+            _data_table(
+                ["Merchant", "Total", "Txns", "Last seen"],
+                [
+                    [
+                        r["merchant"],
+                        f"${r['amount']:,.2f}",
+                        r["transactions"],
+                        r["last_date"],
+                    ]
+                    for r in rows
+                ],
+            ),
+        ]
     )
 
 
