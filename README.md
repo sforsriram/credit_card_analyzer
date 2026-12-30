@@ -17,3 +17,12 @@ Without private files, invented sample data is used.
 
 ## Tests
     py -m pytest tests/ -q
+
+## Private merchant rules
+Generic merchant rules ship in src/categorize.py. Personal,
+local, or business-specific merchants go in
+data/private/rules.py (gitignored) — copy
+data/private/rules.example.py to rules.py and edit.
+Private rules are checked before the defaults, so the
+dashboard categorizes your real merchants without any of
+them entering the public repo.

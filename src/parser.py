@@ -59,7 +59,7 @@ def clean_merchant(description: str) -> str:
     if words and len(words[-1]) == 2 and words[-1].isalpha():
         words = words[:-1]
     words = [w for w in words if w not in ("RIDE",)]
-    for city in ("SAN FRANCISCO", "PHOENIXVILLE", "MONT CLARE"):
+    for city in ("SAN FRANCISCO", "ANYTOWN", "SPRINGFIELD"):
         if city in " ".join(words):
             words = " ".join(words).split(city)[0].split()
     if len(words) > 3:

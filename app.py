@@ -62,7 +62,7 @@ CHARGES = [i for i in ITEMS if i.txn.kind == "purchase"]
 INTEREST = sum(i.txn.amount for i in ITEMS if i.txn.kind == "interest")
 PAYMENTS = sum(-i.txn.amount for i in ITEMS if i.txn.kind == "payment")
 TOTAL_SPEND = sum(i.txn.amount for i in CHARGES)
-GLOW_SPEND = sum(i.txn.amount for i in CHARGES if i.glow)
+BUSINESS_SPEND = sum(i.txn.amount for i in CHARGES if i.business)
 
 
 def kpi(label: str, value: str) -> html.Div:
@@ -176,7 +176,7 @@ app.layout = html.Div(
                 kpi("Overall total spend", f"${TOTAL_SPEND:,.0f}"),
                 kpi("Payments", f"${PAYMENTS:,.0f}"),
                 kpi("Interest paid", f"${INTEREST:,.0f}"),
-                kpi("Glow spend", f"${GLOW_SPEND:,.0f}"),
+                kpi("Business spend", f"${BUSINESS_SPEND:,.0f}"),
                 kpi("Transactions", f"{len(ITEMS)}"),
             ],
             className="kpi-row",
