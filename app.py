@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import plotly.express as px
 import plotly.graph_objects as go
 from dash import (
     ALL,
@@ -507,7 +506,6 @@ def category_bars(_):
         marker=dict(
             color=[colors.get(c["category"], "#64748b")
                    for c in cats],
-            cornerradius=6,
         ),
         text=[f"${c['amount']:,.0f} \u00b7 {c['pct']:.1f}%"
               for c in cats],
@@ -571,18 +569,24 @@ def merchants_fig(category):
     if category:
         items = [i for i in ITEMS if i.category == category]
     merchants = top_merchants(items, limit=10)
-    fig = px.bar(
+    # go.Bar (not px.bar) so an empty filtered list renders an
+    # empty chart instead of raising in plotly.express.
+    fig = go.Figure(go.Bar(
         x=[m["amount"] for m in merchants],
         y=[m["merchant"] for m in merchants],
         orientation="h",
-        color_discrete_sequence=[TEAL],
+        marker=dict(color=TEAL),
         text=[f"${m['amount']:,.0f}" for m in merchants],
-    )
-    fig.update_traces(
         textposition="outside",
         cliponaxis=False,
-        marker=dict(cornerradius=6),
-    )
+        hovertemplate="%{y}<br>$%{x:,.0f}<extra></extra>",
+    ))
+    if not merchants:
+        fig.add_annotation(
+            text="No merchants for this category",
+            xref="paper", yref="paper", x=0.5, y=0.5,
+            showarrow=False, font=dict(color=GREY),
+        )
     fig.update_layout(
         yaxis=dict(autorange="reversed", automargin=True),
         xaxis=dict(visible=False),
