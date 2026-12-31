@@ -39,11 +39,17 @@ from src.parser import load_all
 
 ROOT = Path(__file__).resolve().parent
 PRIVATE = ROOT / "data" / "private"
-GREEN = "#00e676"
-BLUE = "#4da3ff"
-BG = "#0a0e14"
-PANEL = "#121822"
-GREY = "#8b98a9"
+GREEN = "#2ee6a8"
+TEAL = "#14b8a6"
+BLUE = "#38bdf8"
+BG = "#041a17"
+PANEL = "#0b2e2a"
+GREY = "#8fb8ad"
+PALETTE = [
+    "#2ee6a8", "#14b8a6", "#38bdf8", "#a3e635",
+    "#facc15", "#fb923c", "#f472b6", "#a78bfa",
+    "#34d399", "#22d3ee", "#f87171", "#e879f9",
+]
 
 
 def load_items():
@@ -65,20 +71,139 @@ TOTAL_SPEND = sum(i.txn.amount for i in CHARGES)
 BUSINESS_SPEND = sum(i.txn.amount for i in CHARGES if i.business)
 
 
-def kpi(label: str, value: str) -> html.Div:
+MONTHS = sorted({i.txn.month for i in ITEMS})
+
+
+def monthly_series(kind=None, business_only=False, count=False):
+    """One value per month, for KPI sparklines."""
+    values = []
+    for month in MONTHS:
+        rows = [
+            i for i in ITEMS
+            if i.txn.month == month
+            and (kind is None or i.txn.kind == kind)
+            and (not business_only or i.business)
+        ]
+        if count:
+            values.append(len(rows))
+        elif kind == "payment":
+            values.append(sum(-i.txn.amount for i in rows))
+        else:
+            values.append(sum(i.txn.amount for i in rows))
+    return values
+
+
+def sparkline(values, color=GREEN):
+    fig = go.Figure(
+        go.Scatter(
+            x=MONTHS[: len(values)],
+            y=values,
+            mode="lines",
+            line=dict(color=color, width=2, shape="spline"),
+            fill="tozeroy",
+            fillcolor="rgba(46, 230, 168, 0.18)",
+            hoverinfo="skip",
+        )
+    )
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=0, r=0, t=2, b=0),
+        height=36,
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+        showlegend=False,
+    )
+    return dcc.Graph(
+        figure=fig,
+        config={"displayModeBar": False, "staticPlot": True},
+        className="sparkline",
+    )
+
+
+def kpi(label: str, value: str, series=None, color=GREEN) -> html.Div:
+    children = [
+        html.Div(label, className="kpi-label"),
+        html.Div(value, className="kpi-value"),
+    ]
+    if series:
+        children.append(sparkline(series, color))
+    return html.Div(children, className="kpi-card")
+
+
+def panel(title: str, child, section_id=None) -> html.Div:
+    props = {"className": "panel"}
+    if section_id:
+        props["id"] = section_id
+    return html.Div([html.H3(title), child], **props)
+
+
+def sidebar() -> html.Div:
+    links = [
+        ("Overview", "#overview"),
+        ("Categories", "#categories"),
+        ("Merchants", "#merchants"),
+        ("Transactions", "#transactions"),
+        ("Review queue", "#review-queue"),
+    ]
     return html.Div(
         [
-            html.Div(label, className="kpi-label"),
-            html.Div(value, className="kpi-value"),
+            html.Div("◈", className="brand-mark"),
+            html.Div("Card Analyzer", className="brand-name"),
+            html.Div(
+                "Spend, at a glance",
+                className="brand-sub",
+            ),
+            html.Nav(
+                [
+                    html.A(label, href=href, className="nav-link")
+                    for label, href in links
+                ],
+                className="nav",
+            ),
+            html.Div(
+                "Local data only — nothing leaves "
+                "this machine.",
+                className="sidebar-foot",
+            ),
         ],
-        className="kpi-card",
+        className="sidebar",
     )
 
 
-def panel(title: str, child) -> html.Div:
-    return html.Div(
-        [html.H3(title), child], className="panel"
+def category_share_fig():
+    """Single stacked horizontal bar: share of spend."""
+    cats = spend_by_category(ITEMS)
+    fig = go.Figure()
+    for idx, cat in enumerate(cats):
+        fig.add_bar(
+            x=[cat["amount"]],
+            y=["Share"],
+            name=cat["category"],
+            orientation="h",
+            marker_color=PALETTE[idx % len(PALETTE)],
+            text=f"{cat['pct']:.0f}%",
+            textposition="inside",
+            hovertemplate=(
+                f"{cat['category']}<br>"
+                f"${cat['amount']:,.0f} "
+                f"({cat['pct']:.1f}%)<extra></extra>"
+            ),
+        )
+    fig.update_layout(
+        barmode="stack",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font_color=GREY,
+        margin=dict(l=10, r=10, t=10, b=10),
+        height=120,
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+        legend=dict(
+            orientation="h", y=-0.55, font=dict(size=11)
+        ),
     )
+    return fig
 
 
 def _options(values, all_label):
@@ -155,13 +280,17 @@ def filter_bar() -> html.Div:
     )
 
 
-def style_fig(fig):
+def style_fig(fig, height=320):
     fig.update_layout(
-        paper_bgcolor=PANEL,
-        plot_bgcolor=PANEL,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         font_color=GREY,
-        margin=dict(l=40, r=20, t=30, b=40),
-        height=320,
+        font_family="system-ui, sans-serif",
+        margin=dict(l=48, r=16, t=24, b=36),
+        height=height,
+        legend=dict(orientation="h", y=1.12),
+        xaxis=dict(gridcolor="rgba(143,184,173,0.12)"),
+        yaxis=dict(gridcolor="rgba(143,184,173,0.12)"),
     )
     return fig
 
@@ -170,88 +299,167 @@ app = Dash(__name__)
 app.title = "Credit Card Analyzer"
 app.layout = html.Div(
     [
-        html.H1("💳 Credit Card Analyzer"),
-        html.Div(
+        sidebar(),
+        html.Main(
             [
-                kpi("Overall total spend", f"${TOTAL_SPEND:,.0f}"),
-                kpi("Payments", f"${PAYMENTS:,.0f}"),
-                kpi("Interest paid", f"${INTEREST:,.0f}"),
-                kpi("Business spend", f"${BUSINESS_SPEND:,.0f}"),
-                kpi("Transactions", f"{len(ITEMS)}"),
-            ],
-            className="kpi-row",
-        ),
-        html.Div(
-            [
-                panel(
-                    "Spend by category",
-                    dcc.Graph(id="category-donut"),
+                html.Div(
+                    [
+                        html.H1("Overview"),
+                        html.Div(
+                            "Where the money went, "
+                            "what is recurring, and "
+                            "what still needs a rule.",
+                            className="subtitle",
+                        ),
+                    ],
+                    className="page-head",
+                    id="overview",
+                ),
+                html.Div(
+                    [
+                        kpi(
+                            "Overall total spend",
+                            f"${TOTAL_SPEND:,.0f}",
+                            monthly_series("purchase"),
+                        ),
+                        kpi(
+                            "Payments",
+                            f"${PAYMENTS:,.0f}",
+                            monthly_series("payment"),
+                            BLUE,
+                        ),
+                        kpi(
+                            "Interest paid",
+                            f"${INTEREST:,.0f}",
+                            monthly_series("interest"),
+                            "#fb923c",
+                        ),
+                        kpi(
+                            "Business spend",
+                            f"${BUSINESS_SPEND:,.0f}",
+                            monthly_series(
+                                "purchase", business_only=True
+                            ),
+                            TEAL,
+                        ),
+                        kpi(
+                            "Transactions",
+                            f"{len(ITEMS)}",
+                            monthly_series(count=True),
+                            "#a3e635",
+                        ),
+                    ],
+                    className="kpi-row",
+                ),
+                html.Div(
+                    [
+                        panel(
+                            "Monthly trend",
+                            dcc.Graph(
+                                id="monthly-trend",
+                                config={
+                                    "displayModeBar": False
+                                },
+                            ),
+                        ),
+                        panel(
+                            "Spend by category",
+                            dcc.Graph(
+                                id="category-donut",
+                                config={
+                                    "displayModeBar": False
+                                },
+                            ),
+                            section_id="categories",
+                        ),
+                    ],
+                    className="grid-hero",
                 ),
                 panel(
-                    "Monthly charges vs payments",
-                    dcc.Graph(id="monthly-trend"),
+                    "Category share of spend",
+                    dcc.Graph(
+                        id="category-share",
+                        figure=category_share_fig(),
+                        config={"displayModeBar": False},
+                    ),
                 ),
-            ],
-            className="grid-2",
-        ),
-        html.Div(
-            [
-                panel("Top merchants", dcc.Graph(id="top-merchants")),
+                html.Div(
+                    [
+                        panel(
+                            "Top merchants",
+                            dcc.Graph(
+                                id="top-merchants",
+                                config={
+                                    "displayModeBar": False
+                                },
+                            ),
+                            section_id="merchants",
+                        ),
+                        panel(
+                            "Recurring / subscriptions",
+                            html.Div(id="recurring-table"),
+                        ),
+                    ],
+                    className="grid-2",
+                ),
                 panel(
-                    "Recurring / subscriptions",
-                    html.Div(id="recurring-table"),
+                    "Transactions (drill-down)",
+                    html.Div(
+                        [
+                            html.Div(
+                                id="filtered-kpis",
+                                className=(
+                                    "kpi-row filtered-kpis"
+                                ),
+                            ),
+                            filter_bar(),
+                            html.Div(
+                                id="drilldown-summary",
+                                className="drilldown-summary",
+                            ),
+                            html.Div(
+                                id="drilldown-table",
+                                className="table-scroll",
+                            ),
+                        ]
+                    ),
+                    section_id="transactions",
+                ),
+                panel(
+                    "Review queue — uncategorized merchants",
+                    html.Div(
+                        [
+                            html.Div(
+                                "Biggest first. Add a rule "
+                                "for the top merchant in "
+                                "src/categorize.py, re-run, "
+                                "repeat until this list "
+                                "is small.",
+                                className="hint",
+                            ),
+                            html.Div(
+                                id="review-queue-table",
+                                className="table-scroll",
+                            ),
+                        ]
+                    ),
+                    section_id="review-queue",
+                ),
+                html.Div(
+                    "Use the filter bar above the "
+                    "transactions table (category, search, "
+                    "month, card — they combine), or click "
+                    "a category, a top-merchant bar, or a "
+                    "month on the trend and the matching "
+                    "filter is set for you. Category filter "
+                    "also filters top merchants.",
+                    className="hint",
                 ),
             ],
-            className="grid-2",
-        ),
-        panel(
-            "Transactions (drill-down)",
-            html.Div(
-                [
-                    html.Div(
-                        id="filtered-kpis",
-                        className="kpi-row filtered-kpis",
-                    ),
-                    filter_bar(),
-                    html.Div(
-                        id="drilldown-summary",
-                        className="drilldown-summary",
-                    ),
-                    html.Div(
-                        id="drilldown-table",
-                        className="table-scroll",
-                    ),
-                ]
-            ),
-        ),
-        panel(
-            "Review queue — uncategorized merchants",
-            html.Div(
-                [
-                    html.Div(
-                        "Biggest first. Add a rule for the top "
-                        "merchant in src/categorize.py, re-run, "
-                        "repeat until this list is small.",
-                        className="hint",
-                    ),
-                    html.Div(
-                        id="review-queue-table",
-                        className="table-scroll",
-                    ),
-                ]
-            ),
-        ),
-        html.Div(
-            "Use the filter bar above the transactions table "
-            "(category, search, month, card — they combine), "
-            "or click a donut category, a top-merchant bar, "
-            "or a monthly bar and the matching filter is set "
-            "for you. Category filter also filters top "
-            "merchants.",
-            className="hint",
+            className="page",
         ),
     ],
-    className="page",
+    className="shell",
 )
 
 
@@ -264,10 +472,18 @@ def category_donut(_):
     fig = px.pie(
         names=[c["category"] for c in cats],
         values=[c["amount"] for c in cats],
-        hole=0.55,
-        color_discrete_sequence=[
-            GREEN, BLUE, "#ffd54d", "#ff8a65", "#ba68c8", "#4db6ac",
-        ],
+        hole=0.62,
+        color_discrete_sequence=PALETTE,
+    )
+    fig.update_traces(
+        textposition="outside",
+        textinfo="label+percent",
+        marker=dict(line=dict(color=BG, width=2)),
+    )
+    fig.add_annotation(
+        text=f"${TOTAL_SPEND:,.0f}<br>total",
+        showarrow=False,
+        font=dict(color="#e6fff5", size=15),
     )
     return style_fig(fig)
 
@@ -278,26 +494,34 @@ def category_donut(_):
 )
 def monthly_fig(_):
     trend = monthly_trend(ITEMS)
+    months = [r["month"] for r in trend]
     fig = go.Figure()
-    fig.add_bar(
-        x=[r["month"] for r in trend],
+    fig.add_scatter(
+        x=months,
         y=[r["charges"] for r in trend],
         name="Charges",
-        marker_color=GREEN,
+        mode="lines+markers",
+        line=dict(color=GREEN, width=3, shape="spline"),
+        fill="tozeroy",
+        fillcolor="rgba(46, 230, 168, 0.20)",
     )
-    fig.add_bar(
-        x=[r["month"] for r in trend],
+    fig.add_scatter(
+        x=months,
         y=[r["payments"] for r in trend],
         name="Payments",
-        marker_color=BLUE,
+        mode="lines+markers",
+        line=dict(color=BLUE, width=2, shape="spline"),
+        fill="tozeroy",
+        fillcolor="rgba(56, 189, 248, 0.12)",
     )
     fig.add_bar(
-        x=[r["month"] for r in trend],
+        x=months,
         y=[r["interest"] for r in trend],
         name="Interest",
-        marker_color="#ff8a65",
+        marker_color="#fb923c",
+        opacity=0.85,
     )
-    fig.update_layout(barmode="group")
+    fig.update_layout(hovermode="x unified")
     return style_fig(fig)
 
 
@@ -314,9 +538,18 @@ def merchants_fig(category):
         x=[m["amount"] for m in merchants],
         y=[m["merchant"] for m in merchants],
         orientation="h",
-        color_discrete_sequence=[GREEN],
+        color_discrete_sequence=[TEAL],
+        text=[f"${m['amount']:,.0f}" for m in merchants],
     )
-    fig.update_layout(yaxis=dict(autorange="reversed"))
+    fig.update_traces(
+        textposition="outside",
+        marker=dict(cornerradius=6),
+    )
+    fig.update_layout(
+        yaxis=dict(autorange="reversed"),
+        xaxis=dict(visible=False),
+        showlegend=False,
+    )
     return style_fig(fig)
 
 
@@ -334,6 +567,7 @@ def recurring_table(_):
                 html.Tr(
                     [
                         html.Th("Merchant"),
+                        html.Th("Trend"),
                         html.Th("Avg"),
                         html.Th("Months"),
                         html.Th("Total"),
@@ -345,6 +579,23 @@ def recurring_table(_):
                     html.Tr(
                         [
                             html.Td(r["merchant"]),
+                            html.Td(
+                                sparkline(
+                                    [
+                                        sum(
+                                            i.txn.amount
+                                            for i in CHARGES
+                                            if i.txn.merchant
+                                            == r["merchant"]
+                                            and i.txn.month
+                                            == month
+                                        )
+                                        for month in MONTHS
+                                    ],
+                                    TEAL,
+                                ),
+                                className="spark-cell",
+                            ),
                             html.Td(f"${r['avg_amount']:,.2f}"),
                             html.Td(r["months_seen"]),
                             html.Td(f"${r['total']:,.0f}"),
@@ -380,15 +631,27 @@ def _data_table(headers, rows):
     Output("filter-search", "value", allow_duplicate=True),
     Output("filter-month", "value", allow_duplicate=True),
     Input("category-donut", "clickData"),
+    Input("category-share", "clickData"),
     Input("top-merchants", "clickData"),
     Input("monthly-trend", "clickData"),
     prevent_initial_call=True,
 )
-def chart_click_sets_filter(donut_click, merchant_click, month_click):
+def chart_click_sets_filter(
+    donut_click, share_click, merchant_click, month_click
+):
     """Chart clicks set the matching filter-bar control."""
     trigger = ctx.triggered_id
     if trigger == "category-donut" and donut_click:
         return donut_click["points"][0]["label"], no_update, no_update
+    if trigger == "category-share" and share_click:
+        point = share_click["points"][0]
+        category = point.get("label") or point.get("name")
+        # Stacked-bar points carry the trace index; map it
+        # back to the category order used to build the fig.
+        if not category and "curveNumber" in point:
+            cats = spend_by_category(ITEMS)
+            category = cats[point["curveNumber"]]["category"]
+        return category, no_update, no_update
     if trigger == "top-merchants" and merchant_click:
         return no_update, merchant_click["points"][0]["y"], no_update
     if trigger == "monthly-trend" and month_click:
