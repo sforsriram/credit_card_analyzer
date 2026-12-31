@@ -318,3 +318,44 @@ h3 {
     .kpi-row { grid-template-columns: repeat(2, 1fr); }
     .filter-bar { grid-template-columns: 1fr 1fr; }
 }
+
+/* Category share ranked list */
+.share-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 28px;
+}
+.share-row {
+    display: grid;
+    grid-template-columns: 10px minmax(110px, 1fr) 1.2fr 76px 52px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 8px;
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+    color: var(--text, #e6fff5);
+    font: inherit;
+    font-size: 0.92rem;
+    text-align: left;
+    cursor: pointer;
+}
+.share-row:hover { background: rgba(46, 230, 168, 0.10); }
+.share-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+}
+.share-name { white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+.share-track {
+    display: block; height: 8px; border-radius: 999px;
+    background: rgba(143, 184, 173, 0.16); overflow: hidden;
+}
+.share-fill { display: block; height: 100%;
+    border-radius: 999px; min-width: 3px; }
+.share-amount { text-align: right; font-variant-numeric: tabular-nums; }
+.share-pct { text-align: right; color: var(--muted);
+    font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+    .share-grid { grid-template-columns: 1fr; }
+}

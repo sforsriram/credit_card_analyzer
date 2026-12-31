@@ -15,6 +15,7 @@ from pathlib import Path
 import plotly.express as px
 import plotly.graph_objects as go
 from dash import (
+    ALL,
     Dash,
     Input,
     Output,
@@ -171,39 +172,70 @@ def sidebar() -> html.Div:
     )
 
 
-def category_share_fig():
-    """Single stacked horizontal bar: share of spend."""
+def category_colors(cats):
+    """Stable color per category, shared by both panels."""
+    return {
+        cat["category"]: PALETTE[idx % len(PALETTE)]
+        for idx, cat in enumerate(cats)
+    }
+
+
+def grouped_categories(limit=10):
+    """Top categories plus one grouped remainder row."""
     cats = spend_by_category(ITEMS)
-    fig = go.Figure()
-    for idx, cat in enumerate(cats):
-        fig.add_bar(
-            x=[cat["amount"]],
-            y=["Share"],
-            name=cat["category"],
-            orientation="h",
-            marker_color=PALETTE[idx % len(PALETTE)],
-            text=f"{cat['pct']:.0f}%",
-            textposition="inside",
-            hovertemplate=(
-                f"{cat['category']}<br>"
-                f"${cat['amount']:,.0f} "
-                f"({cat['pct']:.1f}%)<extra></extra>"
-            ),
-        )
-    fig.update_layout(
-        barmode="stack",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font_color=GREY,
-        margin=dict(l=10, r=10, t=10, b=10),
-        height=120,
-        xaxis=dict(visible=False),
-        yaxis=dict(visible=False),
-        legend=dict(
-            orientation="h", y=-0.55, font=dict(size=11)
-        ),
-    )
-    return fig
+    if len(cats) <= limit:
+        return cats
+    rest = cats[limit:]
+    amount = sum(c["amount"] for c in rest)
+    total = sum(c["amount"] for c in cats)
+    return cats[:limit] + [{
+        "category": f"Other ({len(rest)})",
+        "amount": round(amount, 2),
+        "transactions": sum(c["transactions"] for c in rest),
+        "pct": round(amount / total * 100, 1) if total else 0.0,
+    }]
+
+
+def category_share_panel():
+    """Ranked share list: every category, exact $ and %.
+
+    Rows are buttons, so small categories stay readable and
+    still set the category filter when clicked.
+    """
+    cats = spend_by_category(ITEMS)
+    colors = category_colors(cats)
+    largest = max((c["pct"] for c in cats), default=0) or 1
+    rows = []
+    for cat in cats:
+        color = colors[cat["category"]]
+        rows.append(html.Button(
+            [
+                html.Span(className="share-dot",
+                          style={"backgroundColor": color}),
+                html.Span(cat["category"],
+                          className="share-name"),
+                html.Span(
+                    html.Span(
+                        className="share-fill",
+                        style={
+                            "width": f"{cat['pct'] / largest * 100:.1f}%",
+                            "backgroundColor": color,
+                        },
+                    ),
+                    className="share-track",
+                ),
+                html.Span(f"${cat['amount']:,.0f}",
+                          className="share-amount"),
+                html.Span(f"{cat['pct']:.1f}%",
+                          className="share-pct"),
+            ],
+            id={"type": "category-share-row",
+                "index": cat["category"]},
+            n_clicks=0,
+            className="share-row",
+            title=f"Filter to {cat['category']}",
+        ))
+    return html.Div(rows, className="share-grid")
 
 
 def _options(values, all_label):
@@ -365,7 +397,7 @@ app.layout = html.Div(
                         panel(
                             "Spend by category",
                             dcc.Graph(
-                                id="category-donut",
+                                id="category-bars",
                                 config={
                                     "displayModeBar": False
                                 },
@@ -376,12 +408,9 @@ app.layout = html.Div(
                     className="grid-hero",
                 ),
                 panel(
-                    "Category share of spend",
-                    dcc.Graph(
-                        id="category-share",
-                        figure=category_share_fig(),
-                        config={"displayModeBar": False},
-                    ),
+                    "Category share of spend"
+                    " \u2014 click a row to filter",
+                    category_share_panel(),
                 ),
                 html.Div(
                     [
@@ -464,28 +493,36 @@ app.layout = html.Div(
 
 
 @app.callback(
-    Output("category-donut", "figure"),
-    Input("category-donut", "id"),
+    Output("category-bars", "figure"),
+    Input("category-bars", "id"),
 )
-def category_donut(_):
-    cats = spend_by_category(ITEMS)
-    fig = px.pie(
-        names=[c["category"] for c in cats],
-        values=[c["amount"] for c in cats],
-        hole=0.62,
-        color_discrete_sequence=PALETTE,
-    )
-    fig.update_traces(
+def category_bars(_):
+    """Horizontal bars: top 10 categories plus grouped rest."""
+    cats = grouped_categories(limit=10)
+    colors = category_colors(spend_by_category(ITEMS))
+    fig = go.Figure(go.Bar(
+        x=[c["amount"] for c in cats],
+        y=[c["category"] for c in cats],
+        orientation="h",
+        marker=dict(
+            color=[colors.get(c["category"], "#64748b")
+                   for c in cats],
+            cornerradius=6,
+        ),
+        text=[f"${c['amount']:,.0f} \u00b7 {c['pct']:.1f}%"
+              for c in cats],
         textposition="outside",
-        textinfo="label+percent",
-        marker=dict(line=dict(color=BG, width=2)),
+        cliponaxis=False,
+        hovertemplate="%{y}<br>$%{x:,.0f}<extra></extra>",
+    ))
+    fig.update_layout(
+        yaxis=dict(autorange="reversed", automargin=True),
+        xaxis=dict(visible=False),
+        showlegend=False,
     )
-    fig.add_annotation(
-        text=f"${TOTAL_SPEND:,.0f}<br>total",
-        showarrow=False,
-        font=dict(color="#e6fff5", size=15),
-    )
-    return style_fig(fig)
+    fig = style_fig(fig, height=340)
+    fig.update_layout(margin=dict(l=8, r=104, t=8, b=8))
+    return fig
 
 
 @app.callback(
@@ -543,14 +580,18 @@ def merchants_fig(category):
     )
     fig.update_traces(
         textposition="outside",
+        cliponaxis=False,
         marker=dict(cornerradius=6),
     )
     fig.update_layout(
-        yaxis=dict(autorange="reversed"),
+        yaxis=dict(autorange="reversed", automargin=True),
         xaxis=dict(visible=False),
         showlegend=False,
+        bargap=0.32,
     )
-    return style_fig(fig)
+    fig = style_fig(fig, height=430)
+    fig.update_layout(margin=dict(l=8, r=76, t=8, b=8))
+    return fig
 
 
 @app.callback(
@@ -630,27 +671,20 @@ def _data_table(headers, rows):
     Output("filter-category", "value", allow_duplicate=True),
     Output("filter-search", "value", allow_duplicate=True),
     Output("filter-month", "value", allow_duplicate=True),
-    Input("category-donut", "clickData"),
-    Input("category-share", "clickData"),
+    Input("category-bars", "clickData"),
     Input("top-merchants", "clickData"),
     Input("monthly-trend", "clickData"),
     prevent_initial_call=True,
 )
 def chart_click_sets_filter(
-    donut_click, share_click, merchant_click, month_click
+    bars_click, merchant_click, month_click
 ):
     """Chart clicks set the matching filter-bar control."""
     trigger = ctx.triggered_id
-    if trigger == "category-donut" and donut_click:
-        return donut_click["points"][0]["label"], no_update, no_update
-    if trigger == "category-share" and share_click:
-        point = share_click["points"][0]
-        category = point.get("label") or point.get("name")
-        # Stacked-bar points carry the trace index; map it
-        # back to the category order used to build the fig.
-        if not category and "curveNumber" in point:
-            cats = spend_by_category(ITEMS)
-            category = cats[point["curveNumber"]]["category"]
+    if trigger == "category-bars" and bars_click:
+        category = bars_click["points"][0]["y"]
+        if category.startswith("Other ("):
+            return no_update, no_update, no_update
         return category, no_update, no_update
     if trigger == "top-merchants" and merchant_click:
         return no_update, merchant_click["points"][0]["y"], no_update
@@ -658,6 +692,18 @@ def chart_click_sets_filter(
         month = str(month_click["points"][0]["x"])[:7]
         return no_update, no_update, month
     return no_update, no_update, no_update
+
+
+@app.callback(
+    Output("filter-category", "value", allow_duplicate=True),
+    Input({"type": "category-share-row", "index": ALL},
+          "n_clicks"),
+    prevent_initial_call=True,
+)
+def share_row_sets_filter(clicks):
+    if not any(clicks or []):
+        return no_update
+    return ctx.triggered_id["index"]
 
 
 @app.callback(
