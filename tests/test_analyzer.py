@@ -281,3 +281,47 @@ def test_filtered_summary():
     assert empty["spend"] == 0.0
     assert empty["transactions"] == 0
     assert empty["top_merchant"] == "—"
+
+
+def test_mcp_tools():
+    from src.mcp_tools import (
+        search_transactions_tool,
+        spend_by_category_tool,
+        top_merchants_tool,
+    )
+
+    items = categorize_all(
+        load_all({"Card 1": SAMPLE1, "Card 2": SAMPLE2})
+    )
+    cats = spend_by_category_tool(items)
+    assert cats and cats[0]["amount"] >= cats[-1]["amount"]
+    assert sum(c["pct"] for c in cats) > 99.0
+    january = spend_by_category_tool(items, month="2026-01")
+    assert january
+    assert sum(c["amount"] for c in january) < sum(
+        c["amount"] for c in cats
+    )
+    assert spend_by_category_tool(items, month="1999-01") == []
+
+    merchants = top_merchants_tool(items, limit=3)
+    assert len(merchants) == 3
+    amounts = [m["amount"] for m in merchants]
+    assert amounts == sorted(amounts, reverse=True)
+    groceries = top_merchants_tool(items, category="Groceries")
+    assert groceries
+    # Limit is clamped, never an error
+    assert len(top_merchants_tool(items, limit=0)) == 1
+    assert len(top_merchants_tool(items, limit=9999)) <= 100
+
+    hits = search_transactions_tool(items, query="netfl")
+    assert hits and all(
+        "netflix" in h["merchant"].lower() for h in hits
+    )
+    assert set(hits[0]) == {
+        "date", "merchant", "category", "amount", "card",
+    }
+    dates = [h["date"] for h in hits]
+    assert dates == sorted(dates, reverse=True)
+    assert search_transactions_tool(items, query="zzzznope") == []
+    capped = search_transactions_tool(items, limit=2)
+    assert len(capped) == 2
