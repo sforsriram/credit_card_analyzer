@@ -204,37 +204,104 @@ def category_share_panel():
     cats = spend_by_category(ITEMS)
     colors = category_colors(cats)
     largest = max((c["pct"] for c in cats), default=0) or 1
+    # Inline styles, not only stylesheet classes: a cached
+    # stylesheet must not collapse rows into default buttons.
+    row_style = {
+        "display": "grid",
+        "gridTemplateColumns":
+            "10px minmax(110px, 1fr) 1.2fr 76px 52px",
+        "alignItems": "center",
+        "gap": "10px",
+        "width": "100%",
+        "padding": "6px 8px",
+        "background": "transparent",
+        "border": "0",
+        "borderRadius": "10px",
+        "color": "#e6fff5",
+        "font": "inherit",
+        "fontSize": "0.92rem",
+        "textAlign": "left",
+        "cursor": "pointer",
+        "appearance": "none",
+    }
     rows = []
     for cat in cats:
         color = colors[cat["category"]]
         rows.append(html.Button(
             [
-                html.Span(className="share-dot",
-                          style={"backgroundColor": color}),
-                html.Span(cat["category"],
-                          className="share-name"),
+                html.Span(
+                    className="share-dot",
+                    style={
+                        "backgroundColor": color,
+                        "width": "10px",
+                        "height": "10px",
+                        "borderRadius": "50%",
+                        "display": "block",
+                    },
+                ),
+                html.Span(
+                    cat["category"],
+                    className="share-name",
+                    style={
+                        "whiteSpace": "nowrap",
+                        "overflow": "hidden",
+                        "textOverflow": "ellipsis",
+                    },
+                ),
                 html.Span(
                     html.Span(
                         className="share-fill",
                         style={
-                            "width": f"{cat['pct'] / largest * 100:.1f}%",
+                            "width":
+                                f"{cat['pct'] / largest * 100:.1f}%",
                             "backgroundColor": color,
+                            "display": "block",
+                            "height": "100%",
+                            "borderRadius": "999px",
+                            "minWidth": "3px",
                         },
                     ),
                     className="share-track",
+                    style={
+                        "display": "block",
+                        "height": "8px",
+                        "borderRadius": "999px",
+                        "background":
+                            "rgba(143, 184, 173, 0.16)",
+                        "overflow": "hidden",
+                    },
                 ),
-                html.Span(f"${cat['amount']:,.0f}",
-                          className="share-amount"),
-                html.Span(f"{cat['pct']:.1f}%",
-                          className="share-pct"),
+                html.Span(
+                    f"${cat['amount']:,.0f}",
+                    className="share-amount",
+                    style={"textAlign": "right"},
+                ),
+                html.Span(
+                    f"{cat['pct']:.1f}%",
+                    className="share-pct",
+                    style={
+                        "textAlign": "right",
+                        "color": "#8fb8ad",
+                    },
+                ),
             ],
             id={"type": "category-share-row",
                 "index": cat["category"]},
             n_clicks=0,
             className="share-row",
+            style=row_style,
             title=f"Filter to {cat['category']}",
         ))
-    return html.Div(rows, className="share-grid")
+    return html.Div(
+        rows,
+        className="share-grid",
+        style={
+            "display": "grid",
+            "gridTemplateColumns":
+                "repeat(auto-fit, minmax(340px, 1fr))",
+            "gap": "2px 28px",
+        },
+    )
 
 
 def _options(values, all_label):
