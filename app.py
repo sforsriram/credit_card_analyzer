@@ -35,7 +35,21 @@ from src.analyze import (
     top_merchants,
 )
 from src.categorize import categorize_all
+from src.mcp_tools import (
+    search_transactions_tool,
+    spend_by_category_tool,
+    top_merchants_tool,
+)
 from src.parser import load_all
+
+try:  # Dash 4.3+; older versions run without MCP tools.
+    from dash.mcp import mcp_enabled
+except ImportError:  # pragma: no cover
+    def mcp_enabled(*_args, **_kwargs):
+        def wrap(func):
+            return func
+
+        return wrap
 
 ROOT = Path(__file__).resolve().parent
 PRIVATE = ROOT / "data" / "private"
@@ -72,6 +86,52 @@ BUSINESS_SPEND = sum(i.txn.amount for i in CHARGES if i.business)
 
 
 MONTHS = sorted({i.txn.month for i in ITEMS})
+
+
+# Local MCP tools (read-only). Served at /_mcp when the app
+# runs; see README. Local only: Dash provides no auth here,
+# so never expose this server beyond your own machine.
+@mcp_enabled(name="spend_by_category", expose_docstring=True)
+def mcp_spend_by_category(month: str = "") -> list:
+    """Purchase spend per category, biggest first.
+
+    Optional month as YYYY-MM; empty means all months.
+    Returns category, amount, transactions, and pct.
+    """
+    return spend_by_category_tool(ITEMS, month=month)
+
+
+@mcp_enabled(name="top_merchants", expose_docstring=True)
+def mcp_top_merchants(limit: int = 15, category: str = "") -> list:
+    """Top merchants by purchase spend, biggest first.
+
+    Optional exact category filter; empty means all.
+    Returns merchant, amount, and transactions.
+    """
+    return top_merchants_tool(ITEMS, limit=limit, category=category)
+
+
+@mcp_enabled(name="search_transactions", expose_docstring=True)
+def mcp_search_transactions(
+    query: str = "",
+    category: str = "",
+    month: str = "",
+    limit: int = 25,
+) -> list:
+    """Search purchases, newest first.
+
+    Query partially matches merchant, category, or
+    description, case-insensitive. Optional exact category
+    and YYYY-MM month filters combine with AND.
+    Returns date, merchant, category, amount, and card.
+    """
+    return search_transactions_tool(
+        ITEMS,
+        query=query,
+        category=category,
+        month=month,
+        limit=limit,
+    )
 
 
 def monthly_series(kind=None, business_only=False, count=False):
@@ -393,7 +453,10 @@ def style_fig(fig, height=320):
     return fig
 
 
-app = Dash(__name__)
+try:  # enable_mcp needs Dash 4.3+.
+    app = Dash(__name__, enable_mcp=True)
+except TypeError:  # pragma: no cover
+    app = Dash(__name__)
 app.title = "Credit Card Analyzer"
 app.layout = html.Div(
     [
@@ -894,4 +957,5 @@ def review_queue_table(_):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Local only: the MCP endpoint has no auth.
+    app.run(debug=True, host="127.0.0.1", port=8050)
